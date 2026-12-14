@@ -5,48 +5,13 @@
   const grid = $('grid');
   const status = $('status');
   const player = $('player');
-  const video = $('video');
   const embed = $('embed');
-  const toast = $('toast');
-  const SEEK_STEP = 10;
-  const TOKEN_KEY = 'tubelounge.token';
 
-  let segments = [];
-  let streamList = [];
-  let streamIndex = 0;
   let currentId = null;
   let lastOpenedId = null;
-  let toastTimer = null;
-  let loadToken = 0;
   let listToken = 0;
   let googleSignedIn = false;
   let googleConfigured = false;
-
-  // ---------- Invidious token (kept in this browser only) ----------
-
-  function getToken() {
-    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; }
-  }
-
-  function setToken(value) {
-    try {
-      if (value) localStorage.setItem(TOKEN_KEY, value);
-      else localStorage.removeItem(TOKEN_KEY);
-    } catch { /* storage unavailable: stay signed out */ }
-    refreshAccountUi();
-  }
-
-  function refreshAccountUi() {
-    const token = Boolean(getToken());
-    $('nav-history').disabled = !token;
-    $('nav-subs').disabled = !(googleSignedIn || token);
-    $('nav-playlists').disabled = !(googleSignedIn || token);
-    $('nav-liked').disabled = !googleSignedIn;
-    const parts = [];
-    if (googleSignedIn) parts.push('Google');
-    if (token) parts.push('Invidious');
-    $('account-label').textContent = parts.length ? `Account (${parts.join(' + ')})` : 'Sign in';
-  }
 
   // ---------- helpers ----------
 
@@ -54,11 +19,8 @@
     status.textContent = text || '';
   }
 
-  async function api(path, options = {}) {
-    const headers = { accept: 'application/json' };
-    const token = getToken();
-    if (token) headers['x-invidious-token'] = token;
-    const res = await fetch(path, { ...options, headers: { ...headers, ...(options.headers || {}) } });
+  async function api(path) {
+    const res = await fetch(path, { headers: { accept: 'application/json' } });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
     return body;
@@ -70,13 +32,6 @@
     const m = Math.floor((s % 3600) / 60);
     const sec = String(s % 60).padStart(2, '0');
     return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-  }
-
-  function showToast(text) {
-    toast.textContent = text;
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, 2000);
   }
 
   // items: {id, title, author, lengthSeconds, thumbnail}. onClick gets (id, item).
@@ -131,135 +86,51 @@
   }
 
   function showVideos(path, label) {
-    return loadList(path, label, (items) => renderCards(items, (id) => openVideo(id)));
+    return loadList(path, label, (items) => renderCards(items, (id, item) => openVideo(id, item)));
   }
 
-  // ---------- library views ----------
+  // ---------- library views (Google sign-in) ----------
 
-  function openChannel(source, ucid, item) {
+  function openChannel(ucid, item) {
     setActiveNav(null);
-    const base = source === 'google' ? '/api/google/channel' : '/api/channel';
-    showVideos(`${base}/${encodeURIComponent(ucid)}/videos`, item.title || 'channel');
+    showVideos(`/api/google/channel/${encodeURIComponent(ucid)}/videos`, item.title || 'channel');
   }
 
-  function openPlaylist(source, id, item) {
+  function openPlaylist(id, item) {
     setActiveNav(null);
-    const base = source === 'google' ? '/api/google/playlist' : '/api/playlist';
-    showVideos(`${base}/${encodeURIComponent(id)}`, item.title || 'playlist');
+    showVideos(`/api/google/playlist/${encodeURIComponent(id)}`, item.title || 'playlist');
   }
 
   function showSubscriptions() {
-    const source = googleSignedIn ? 'google' : 'invidious';
-    const path = source === 'google' ? '/api/google/subscriptions' : '/api/me/subscriptions';
-    loadList(path, 'subscriptions', (items) => renderCards(items, (id, item) => openChannel(source, id, item)));
+    loadList('/api/google/subscriptions', 'subscriptions', (items) => renderCards(items, (id, item) => openChannel(id, item)));
   }
 
   function showPlaylists() {
-    const source = googleSignedIn ? 'google' : 'invidious';
-    const path = source === 'google' ? '/api/google/playlists' : '/api/me/playlists';
-    loadList(path, 'playlists', (items) => renderCards(items, (id, item) => openPlaylist(source, id, item)));
+    loadList('/api/google/playlists', 'playlists', (items) => renderCards(items, (id, item) => openPlaylist(id, item)));
   }
 
-  // ---------- playback ----------
+  // ---------- playback (YouTube's official embedded player) ----------
 
-  // Fallback when Invidious cannot provide a stream: YouTube's official embedded player.
-  // SmartTube-style skipping is not available in this mode.
-  function playEmbed(id) {
-    segments = [];
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-    video.hidden = true;
-    embed.hidden = false;
-    embed.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0`;
-    player.hidden = false;
-    $('close-btn').focus();
-  }
-
-  async function openVideo(id) {
-    const token = ++loadToken;
+  function openVideo(id, item) {
     currentId = id;
     lastOpenedId = id;
-    segments = [];
     setStatus('');
-
-    let info;
-    try {
-      info = await api(`/api/video/${encodeURIComponent(id)}`);
-    } catch {
-      if (token === loadToken) playEmbed(id);
-      return;
-    }
-    if (token !== loadToken) return;
-
-    const playable = info.streams.filter((s) => video.canPlayType(s.mime) !== '');
-    streamList = playable.length ? playable : info.streams;
-    if (!streamList.length) {
-      playEmbed(id);
-      return;
-    }
-
-    $('p-title').textContent = info.title;
-    $('p-author').textContent = info.author;
-    $('p-desc').textContent = info.description;
-    embed.hidden = true;
-    embed.removeAttribute('src');
-    video.hidden = false;
+    $('p-title').textContent = (item && item.title) || '';
+    $('p-author').textContent = (item && item.author) || '';
+    embed.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0`;
+    embed.hidden = false;
     player.hidden = false;
     $('close-btn').focus();
-    playStream(0);
-
-    try {
-      const body = await api(`/api/skip/${encodeURIComponent(id)}`);
-      if (token === loadToken) segments = body.segments || [];
-    } catch {
-      // Skipping is optional; playback continues without it.
-    }
   }
-
-  function playStream(i) {
-    if (i >= streamList.length) {
-      // Every Invidious stream failed: switch to the embedded player.
-      if (currentId) playEmbed(currentId);
-      return;
-    }
-    streamIndex = i;
-    video.src = streamList[i].url;
-    video.play().catch(() => {});
-  }
-
-  // If one stream fails (blocked, expired or unsupported), try the next one.
-  video.addEventListener('error', () => {
-    if (currentId) playStream(streamIndex + 1);
-  });
 
   function closePlayer() {
-    loadToken++;
     currentId = null;
-    segments = [];
-    streamList = [];
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-    video.hidden = false;
     embed.removeAttribute('src');
     embed.hidden = true;
     player.hidden = true;
     const card = grid.querySelector(`.card[data-id="${CSS.escape(lastOpenedId || '')}"]`);
     (card || grid.querySelector('.card') || $('nav-home')).focus();
   }
-
-  video.addEventListener('timeupdate', () => {
-    if (!currentId) return;
-    const t = video.currentTime;
-    for (const s of segments) {
-      if (t >= s.start && t < s.end - 0.2) {
-        video.currentTime = s.end;
-        showToast(`Skipped ${s.category.replace('_', ' ')}`);
-        break;
-      }
-    }
-  });
 
   // ---------- keyboard / remote ----------
 
@@ -287,18 +158,12 @@
     }
 
     if (!player.hidden) {
-      const onButton = tag === 'BUTTON';
+      // The embedded player handles its own keys; only Back leaves it.
       if (e.key === 'Escape' || e.key === 'Backspace') {
-        e.preventDefault();
-        closePlayer();
-      } else if (e.key === ' ' && !onButton && !video.hidden) {
-        e.preventDefault();
-        if (video.paused) video.play();
-        else video.pause();
-      } else if (e.key === 'ArrowRight' && !onButton && !video.hidden) {
-        video.currentTime = Math.min(video.duration || Infinity, video.currentTime + SEEK_STEP);
-      } else if (e.key === 'ArrowLeft' && !onButton && !video.hidden) {
-        video.currentTime = Math.max(0, video.currentTime - SEEK_STEP);
+        if (tag !== 'IFRAME') {
+          e.preventDefault();
+          closePlayer();
+        }
       }
       return;
     }
@@ -353,12 +218,6 @@
   });
   $('nav-search').addEventListener('click', () => $('q').focus());
 
-  $('nav-history').addEventListener('click', () => {
-    showAccountPanel(false);
-    setActiveNav('nav-history');
-    showVideos('/api/me/history', 'history');
-  });
-
   $('nav-subs').addEventListener('click', () => {
     showAccountPanel(false);
     setActiveNav('nav-subs');
@@ -377,7 +236,14 @@
     showPlaylists();
   });
 
-  // ---------- account panel ----------
+  // ---------- Google sign-in ----------
+
+  function refreshAccountUi() {
+    for (const id of ['nav-subs', 'nav-liked', 'nav-playlists']) {
+      $(id).disabled = !googleSignedIn;
+    }
+    $('account-label').textContent = googleSignedIn ? 'Account (Google)' : 'Sign in';
+  }
 
   async function refreshGoogleStatus() {
     try {
@@ -397,9 +263,6 @@
     refreshAccountUi();
   }
 
-  function stopGooglePoll() {
-    googlePollId = null;
-  }
   let googlePollId = null;
 
   async function pollGoogle(pollId, interval, deadline) {
@@ -407,7 +270,7 @@
     if (Date.now() > deadline) {
       $('google-code').hidden = true;
       $('google-status').textContent = 'Sign-in expired. Try again.';
-      stopGooglePoll();
+      googlePollId = null;
       return;
     }
     let body;
@@ -418,7 +281,7 @@
     } catch (err) {
       $('google-code').hidden = true;
       $('google-status').textContent = err.message;
-      stopGooglePoll();
+      googlePollId = null;
       return;
     }
     if (body.status === 'pending') {
@@ -426,10 +289,9 @@
       return;
     }
     $('google-code').hidden = true;
-    stopGooglePoll();
+    googlePollId = null;
     if (body.status === 'done') {
       await refreshGoogleStatus();
-      $('account-status').textContent = 'Signed in with Google. Subscriptions and playlists are available.';
       return;
     }
     $('google-status').textContent = body.status === 'denied' ? 'Sign-in was cancelled.' : 'Sign-in expired. Try again.';
@@ -459,44 +321,20 @@
   });
 
   $('google-signout').addEventListener('click', async () => {
-    stopGooglePoll();
+    googlePollId = null;
     try {
       await fetch('/api/google/signout', { method: 'POST', headers: { 'x-requested-with': 'tube-lounge' } });
-    } catch { /* ignore: state is refreshed below */ }
+    } catch { /* state is refreshed below */ }
     await refreshGoogleStatus();
-    $('account-status').textContent = 'Signed out of Google on this browser.';
   });
 
-  $('nav-account').addEventListener('click', async () => {
+  $('nav-account').addEventListener('click', () => {
     setActiveNav('nav-account');
     showAccountPanel(true);
-    $('token-input').value = '';
-    $('account-status').textContent = getToken() ? 'Invidious token saved in this browser.' : '';
     refreshGoogleStatus();
-    try {
-      const cfg = await fetch('/api/config').then((r) => r.json());
-      const link = $('instance-link');
-      link.href = cfg.instance;
-      link.textContent = cfg.instance;
-    } catch { /* link stays as a placeholder */ }
   });
 
-  $('token-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const value = $('token-input').value.trim();
-    if (value.length < 10 || /\s/.test(value)) {
-      $('account-status').textContent = 'That does not look like a token. Paste the whole token with no spaces.';
-      return;
-    }
-    setToken(value);
-    $('token-input').value = '';
-    $('account-status').textContent = 'Invidious token saved. Watch history is now available.';
-  });
-
-  $('signout-btn').addEventListener('click', () => {
-    setToken('');
-    $('account-status').textContent = 'Invidious token cleared on this browser.';
-  });
+  $('close-btn').addEventListener('click', closePlayer);
 
   $('search-form').addEventListener('submit', (e) => {
     e.preventDefault();
