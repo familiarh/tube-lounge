@@ -152,7 +152,13 @@ function createGoogle(opts = {}) {
       throw new GoogleError(502, 'Google is unreachable');
     }
     if (r.status === 401) return { unauthorized: true };
-    if (!r.ok) throw new GoogleError(502, `YouTube returned ${r.status}`);
+    if (!r.ok) {
+      // Google's error reason (e.g. accessNotConfigured, quotaExceeded, insufficientPermissions) says what to fix.
+      const body = await r.json().catch(() => ({}));
+      const reason = (body.error && body.error.errors && body.error.errors[0] && body.error.errors[0].reason) || '';
+      console.error(`YouTube API ${path} failed: HTTP ${r.status} ${reason}`.trim());
+      throw new GoogleError(502, `YouTube returned ${r.status}${reason ? ` (${reason})` : ''}`);
+    }
     return { body: await r.json().catch(() => ({})) };
   }
 

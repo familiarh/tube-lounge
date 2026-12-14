@@ -203,3 +203,25 @@ test('liked videos: reads the likes playlist from the channel and lists it', asy
   const listCall = calls.find((c) => c.url.includes('playlistItems'));
   assert.match(listCall.url, /playlistId=LLTESTLIKES1234567/);
 });
+
+test('YouTube 403 is reported with Google's reason', async () => {
+  const fetchImpl = async (url) => {
+    const u = String(url);
+    if (u === 'https://oauth2.googleapis.com/device/code') {
+      return new Response(JSON.stringify({ device_code: 'D', user_code: 'U', expires_in: 1800, interval: 5 }), { status: 200 });
+    }
+    if (u === 'https://oauth2.googleapis.com/token') {
+      return new Response(JSON.stringify({ access_token: 'A', refresh_token: 'R', expires_in: 3600 }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ error: { errors: [{ reason: 'accessNotConfigured' }] } }), { status: 403 });
+  };
+  const g = createGoogle({ clientId: 'id', clientSecret: 'secret', fetch: fetchImpl, now: () => 1000 });
+  const start = await g.handle(req('POST', '/x', { 'x-requested-with': 'tube-lounge' }), new URL('http://x/api/google/device'));
+  await g.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
+  const done = await g.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
+  const cookie = done.headers['set-cookie'].split(';')[0];
+  await assert.rejects(
+    g.handle(req('GET', '/x', { cookie }), new URL('http://x/api/google/playlists')),
+    (err) => err.status === 502 && /403 \(accessNotConfigured\)/.test(err.message)
+  );
+});
