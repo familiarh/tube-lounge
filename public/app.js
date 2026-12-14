@@ -41,6 +41,7 @@
     $('nav-history').disabled = !token;
     $('nav-subs').disabled = !(googleSignedIn || token);
     $('nav-playlists').disabled = !(googleSignedIn || token);
+    $('nav-liked').disabled = !googleSignedIn;
     const parts = [];
     if (googleSignedIn) parts.push('Google');
     if (token) parts.push('Invidious');
@@ -362,6 +363,12 @@
     showAccountPanel(false);
     setActiveNav('nav-subs');
     showSubscriptions();
+  });
+
+  $('nav-liked').addEventListener('click', () => {
+    showAccountPanel(false);
+    setActiveNav('nav-liked');
+    showVideos('/api/google/liked', 'liked videos');
   });
 
   $('nav-playlists').addEventListener('click', () => {

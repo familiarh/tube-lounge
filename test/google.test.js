@@ -42,6 +42,14 @@ function fakeGoogle() {
       });
     }
     if (u.startsWith('https://oauth2.googleapis.com/revoke')) return new Response('', { status: 200 });
+    if (u.startsWith('https://www.googleapis.com/youtube/v3/channels')) {
+      return json(200, { items: [{ contentDetails: { relatedPlaylists: { likes: 'LLTESTLIKES1234567' } } }] });
+    }
+    if (u.startsWith('https://www.googleapis.com/youtube/v3/playlistItems')) {
+      return json(200, {
+        items: [{ snippet: { title: 'A liked video', videoOwnerChannelTitle: 'Some Channel', resourceId: { videoId: 'dQw4w9WgXcQ' }, thumbnails: { medium: { url: 'https://i.ytimg.com/b.jpg' } } } }],
+      });
+    }
     return json(404, {});
   };
   return { fetchImpl, calls };
@@ -181,4 +189,17 @@ test('sessions survive a restart when storePath is set', async () => {
   const second = createGoogle({ clientId: 'id', clientSecret: 'secret', fetch: fetchImpl, now: () => 2000, storePath });
   const status = await second.handle(req('GET', '/x', { cookie }), new URL('http://x/api/google/status'));
   assert.equal(status.body.signedIn, true);
+});
+
+test('liked videos: reads the likes playlist from the channel and lists it', async () => {
+  const { fetchImpl, calls } = fakeGoogle();
+  const g = createGoogle({ clientId: 'id', clientSecret: 'secret', fetch: fetchImpl, now: () => 1000 });
+  const start = await g.handle(req('POST', '/x', { 'x-requested-with': 'tube-lounge' }), new URL('http://x/api/google/device'));
+  await g.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
+  const done = await g.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
+  const cookie = done.headers['set-cookie'].split(';')[0];
+  const liked = await g.handle(req('GET', '/x', { cookie }), new URL('http://x/api/google/liked'));
+  assert.equal(liked.body[0].id, 'dQw4w9WgXcQ');
+  const listCall = calls.find((c) => c.url.includes('playlistItems'));
+  assert.match(listCall.url, /playlistId=LLTESTLIKES1234567/);
 });

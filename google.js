@@ -340,6 +340,17 @@ function createGoogle(opts = {}) {
       return ok((body.items || []).map(toPlaylist).filter(Boolean));
     }
 
+    if (p === '/api/google/liked') {
+      requireConfigured();
+      const { sid, s } = sessionFrom(req);
+      // The channel's "likes" playlist holds the videos you liked (SmartTube's favourites).
+      const ch = await callYouTube(sid, s, 'channels', { part: 'contentDetails', mine: 'true' });
+      const rel = ch.items && ch.items[0] && ch.items[0].contentDetails && ch.items[0].contentDetails.relatedPlaylists;
+      const likes = rel && rel.likes;
+      if (!PLAYLIST_ID_RE.test(likes || '')) throw new GoogleError(404, 'Liked videos are not available for this account.');
+      return playlistItems(req, likes);
+    }
+
     const ch = p.match(/^\/api\/google\/channel\/([^/]+)\/videos$/);
     if (ch) {
       if (!CHANNEL_ID_RE.test(ch[1])) throw new GoogleError(400, 'Invalid channel id');
