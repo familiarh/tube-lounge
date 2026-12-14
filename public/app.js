@@ -111,13 +111,62 @@
 
   // ---------- playback (YouTube's official embedded player) ----------
 
+  // SponsorBlock skipping: the IFrame API reports the playback time to this page,
+  // and we seek past each sponsor segment once.
+  const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+  let skipSegments = [];
+  let skipped = new Set();
+
+  async function loadSkipSegments(id) {
+    skipSegments = [];
+    skipped = new Set();
+    try {
+      const segs = await api(`/api/skip/${encodeURIComponent(id)}`);
+      if (currentId === id) skipSegments = segs;
+    } catch {
+      // SponsorBlock is optional: playback continues without skipping.
+    }
+  }
+
+  function postToPlayer(func, args) {
+    if (!embed.contentWindow) return;
+    embed.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), YT_ORIGIN);
+  }
+
+  function checkSkip(t) {
+    for (const seg of skipSegments) {
+      if (t >= seg.start && t < seg.end - 0.3 && !skipped.has(seg.start)) {
+        skipped.add(seg.start);
+        postToPlayer('seekTo', [seg.end, true]);
+        return;
+      }
+    }
+  }
+
+  window.addEventListener('message', (e) => {
+    if (e.source !== embed.contentWindow || e.origin !== YT_ORIGIN) return;
+    let data = e.data;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch { return; }
+    }
+    if (data && data.event === 'infoDelivery' && data.info && typeof data.info.currentTime === 'number') {
+      checkSkip(data.info.currentTime);
+    }
+  });
+
+  embed.addEventListener('load', () => {
+    if (!currentId || !embed.contentWindow) return;
+    embed.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), YT_ORIGIN);
+  });
+
   function openVideo(id, item) {
     currentId = id;
     lastOpenedId = id;
     setStatus('');
     $('p-title').textContent = (item && item.title) || '';
     $('p-author').textContent = (item && item.author) || '';
-    embed.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0`;
+    embed.src = `${YT_ORIGIN}/embed/${encodeURIComponent(id)}?autoplay=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+    loadSkipSegments(id);
     embed.hidden = false;
     player.hidden = false;
     $('close-btn').focus();
@@ -125,6 +174,8 @@
 
   function closePlayer() {
     currentId = null;
+    skipSegments = [];
+    skipped = new Set();
     embed.removeAttribute('src');
     embed.hidden = true;
     player.hidden = true;

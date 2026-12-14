@@ -7,7 +7,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/server.test.js test/google.test.js"
+    "test": "node --test test/server.test.js test/google.test.js test/sponsorblock.test.js"
   },
   "engines": {
     "node": ">=18.17"

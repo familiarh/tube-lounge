@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createGoogle } = require('./google.js');
 const { createYouTubeApi, isVideoId } = require('./youtube.js');
+const { createSponsorBlock } = require('./sponsorblock.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -60,6 +61,10 @@ const google = createGoogle({
   storePath: process.env.GOOGLE_SESSIONS_FILE || '',
 });
 
+const sponsorBlock = createSponsorBlock({
+  baseUrl: process.env.SPONSORBLOCK_URL || 'https://sponsor.ajay.app',
+});
+
 const youtube = createYouTubeApi({
   apiKey: readSecret('YOUTUBE_API_KEY'),
   region: process.env.YOUTUBE_REGION || 'US',
@@ -86,6 +91,13 @@ async function handleApi(url, res) {
 
   if (p === '/api/trending') {
     return sendJson(res, 200, await youtube.trending());
+  }
+
+  const skip = p.match(/^\/api\/skip\/([^/]+)$/);
+  if (skip) {
+    const id = decodeURIComponent(skip[1]);
+    if (!isVideoId(id)) throw new HttpError(400, 'Invalid video id');
+    return sendJson(res, 200, await sponsorBlock.segments(id));
   }
 
   throw new HttpError(404, 'Not found');

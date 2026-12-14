@@ -11,6 +11,7 @@ reuse SmartTube's code.
 ```
 browser ──> app_proxy (umbrel) ──> tube-lounge server (Node, no dependencies)
                                        ├── YouTube Data API v3  (search, trending; API key)
+                                       ├── SponsorBlock API     (4-character hash prefix only)
                                        └── YouTube Data API v3  (subscriptions, playlists, liked videos; Google sign-in)
 ```
 
@@ -32,6 +33,7 @@ Personal, self-hosted use only.
 | `YOUTUBE_API_KEY` (or `YOUTUBE_API_KEY_FILE`) | Search and trending. Create a key in Google Cloud Console with the YouTube Data API v3 enabled. |
 | `YOUTUBE_REGION` | Two-letter region code for search and trending. Default `US`. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (or `_FILE` variants) | Google sign-in (subscriptions, playlists, liked videos). |
+| `SPONSORBLOCK_URL` | SponsorBlock API base. Default `https://sponsor.ajay.app`. Sponsor segments are skipped in the player. |
 | `GOOGLE_SESSIONS_FILE` | Where signed-in sessions are saved, so restarts keep you signed in. Keep it on a persistent volume. |
 
 The YouTube Data API has a daily quota (10,000 units by default). A search costs
@@ -75,6 +77,7 @@ then install "Tube Lounge".
 - `server.js`: HTTP server, JSON API, static files
 - `youtube.js`: search and trending through the YouTube Data API
 - `google.js`: Google device sign-in and the library routes
+- `sponsorblock.js`: SponsorBlock segment lookup (sends only a 4-character hash prefix)
 - `public/`: single-page UI (`index.html`, `app.js`, `style.css`)
 - `test/`: tests
 - `Dockerfile`: container image

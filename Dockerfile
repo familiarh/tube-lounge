@@ -5,7 +5,7 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000
 
-COPY package.json server.js google.js youtube.js ./
+COPY package.json server.js google.js youtube.js sponsorblock.js ./
 COPY public ./public
 # Data directory for saved Google sessions (a named volume inherits this ownership).
 RUN mkdir -p /data && chown node:node /data
