@@ -9,6 +9,13 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { createGoogle } = require('./google.js');
+
+// Google sign-in is configured with your own Google Cloud OAuth client (TV / limited-input device type).
+const google = createGoogle({
+  clientId: process.env.GOOGLE_CLIENT_ID,
+  clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+});
 
 const PORT = Number(process.env.PORT) || 3000;
 const INVIDIOUS_URL = normalizeBase(process.env.INVIDIOUS_URL || 'https://yewtu.be');
@@ -34,7 +41,8 @@ const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
   'content-security-policy':
     "default-src 'self'; img-src 'self' https://i.ytimg.com data:; media-src https:; " +
-    "style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+    "style-src 'self'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; " +
+    "frame-ancestors 'none'",
 };
 
 class HttpError extends Error {
@@ -156,11 +164,12 @@ async function loadSegments(id) {
   }
 }
 
-function sendJson(res, status, body) {
+function sendJson(res, status, body, extraHeaders = {}) {
   res.writeHead(status, {
     ...SECURITY_HEADERS,
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
+    ...extraHeaders,
   });
   res.end(JSON.stringify(body));
 }
@@ -303,18 +312,23 @@ async function serveStatic(pathname, res) {
 function createServer() {
   return http.createServer(async (req, res) => {
     try {
+      const url = new URL(req.url, 'http://localhost');
+      // Google sign-in has the only POST routes (device start, sign-out).
+      if (url.pathname.startsWith('/api/google/')) {
+        const r = await google.handle(req, url);
+        return sendJson(res, r.status, r.body, r.headers || {});
+      }
       if (req.method !== 'GET') {
         res.writeHead(405, { ...SECURITY_HEADERS, allow: 'GET', 'content-type': 'text/plain' });
         return res.end('Method not allowed');
       }
-      const url = new URL(req.url, 'http://localhost');
       if (url.pathname.startsWith('/api/')) return await handleApi(req, url, res);
       if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true });
       return await serveStatic(url.pathname, res);
     } catch (err) {
-      const known = err instanceof HttpError;
+      const known = err instanceof HttpError || err.expose === true;
       if (!known || err.status >= 500) console.error('request failed:', err.message);
-      // Do not echo or log the token: only the generic message above is sent.
+      // Do not echo or log tokens: only the generic message above is sent.
       if (!res.headersSent) {
         sendJson(res, known ? err.status : 502, { error: known ? err.message : 'Upstream service unavailable' });
       }

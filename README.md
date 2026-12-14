@@ -79,3 +79,14 @@ Community App Stores, then install "Tube Lounge".
 ## License
 
 AGPL-3.0-or-later (see `package.json`). Add a `LICENSE` file before publishing.
+
+## Google sign-in (subscriptions and playlists)
+
+Google sign-in uses Google's device flow: the app shows a code, and you enter it at google.com/device. It needs your own Google Cloud OAuth client:
+
+1. In Google Cloud Console, create a project, enable the YouTube Data API v3, and create an OAuth client of type **TVs and Limited Input devices**.
+2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as environment variables for the server.
+
+Without these, Google sign-in shows "not set up" and everything else still works. Sessions are kept in memory, so restarting the server signs you out of Google. Google's API does not expose watch history, so history still needs an Invidious token.
+
+If Invidious cannot provide a stream, videos play in YouTube's official embedded player instead.

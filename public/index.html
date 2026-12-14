@@ -29,13 +29,13 @@
 
       <div class="menu-section">Your library</div>
       <ul class="menu">
-        <li><button type="button" class="nav-item needs-login" id="nav-history" disabled>
+        <li><button type="button" class="nav-item" id="nav-history" disabled title="Needs an Invidious token (Google sign-in does not provide watch history)">
           <span class="icon" aria-hidden="true">⟳</span> History
         </button></li>
-        <li><button type="button" class="nav-item needs-login" id="nav-playlists" disabled>
+        <li><button type="button" class="nav-item" id="nav-playlists" disabled title="Sign in to see your playlists">
           <span class="icon" aria-hidden="true">★</span> Playlists
         </button></li>
-        <li><button type="button" class="nav-item needs-login" id="nav-subs" disabled>
+        <li><button type="button" class="nav-item" id="nav-subs" disabled title="Sign in to see your subscriptions">
           <span class="icon" aria-hidden="true">≡</span> Subscriptions
         </button></li>
       </ul>
@@ -50,10 +50,25 @@
     <div class="content">
       <main>
         <section id="account" class="panel" hidden aria-labelledby="account-title">
-          <h2 id="account-title">Sign in to your account</h2>
+          <h2 id="account-title">Sign in</h2>
+
+          <h3>Google account</h3>
+          <p id="google-status" role="status">Checking…</p>
+          <div class="row">
+            <button type="button" id="google-signin" hidden>Sign in with Google</button>
+            <button type="button" id="google-signout" hidden>Sign out of Google</button>
+          </div>
+          <div id="google-code" class="google-code" hidden>
+            <p>On another device, open <a id="google-url" href="#" target="_blank" rel="noopener noreferrer"></a> and enter this code:</p>
+            <p class="code" id="google-usercode"></p>
+            <p class="muted">Waiting for you to approve…</p>
+          </div>
+          <p class="muted">Subscriptions and playlists come from your Google account. Watch history is not available through Google's API.</p>
+
+          <h3>Invidious account (for watch history)</h3>
           <ol>
-            <li>Open <a id="instance-link" href="#" target="_blank" rel="noopener noreferrer">your Invidious instance</a> in a browser and sign in with your Invidious account.</li>
-            <li>Go to the access token page on that site (the Invidious "Tokens" page) and create a token.</li>
+            <li>Open <a id="instance-link" href="#" target="_blank" rel="noopener noreferrer">your Invidious instance</a> and sign in with your Invidious account.</li>
+            <li>Go to the access token page on that site and create a token.</li>
             <li>Paste the token below. It is stored only in this browser.</li>
           </ol>
           <form id="token-form">
@@ -61,11 +76,11 @@
             <input id="token-input" type="password" autocomplete="off" spellcheck="false">
             <div class="row">
               <button type="submit">Save token</button>
-              <button type="button" id="signout-btn">Sign out</button>
+              <button type="button" id="signout-btn">Clear token</button>
             </div>
           </form>
           <p id="account-status" role="status"></p>
-          <p class="muted">Tube Lounge does not see your password. Anyone with the token can read your account, so keep it private.</p>
+          <p class="muted">Tube Lounge never sees your passwords. Anyone with a token can read your account, so keep it private.</p>
         </section>
 
         <p id="status" role="status"></p>
@@ -76,6 +91,7 @@
 
   <section id="player" class="player" hidden aria-label="Video player">
     <video id="video" controls playsinline></video>
+    <iframe id="embed" title="YouTube video player" hidden allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
     <div id="toast" class="toast" role="status" hidden></div>
     <div class="meta">
       <h2 id="p-title"></h2>
