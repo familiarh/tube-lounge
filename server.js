@@ -11,10 +11,24 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { createGoogle } = require('./google.js');
 
+// A secret comes from NAME_FILE (a file, e.g. in a Docker volume) if set, otherwise from NAME.
+// Keeping it in a file means it never has to be written into a compose file or a repo.
+function readSecret(name, env = process.env) {
+  const file = env[`${name}_FILE`];
+  if (file) {
+    try {
+      return fs.readFileSync(file, 'utf8').trim();
+    } catch {
+      return '';
+    }
+  }
+  return env[name] || '';
+}
+
 // Google sign-in is configured with your own Google Cloud OAuth client (TV / limited-input device type).
 const google = createGoogle({
-  clientId: process.env.GOOGLE_CLIENT_ID,
-  clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  clientId: readSecret('GOOGLE_CLIENT_ID'),
+  clientSecret: readSecret('GOOGLE_CLIENT_SECRET'),
 });
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -338,6 +352,7 @@ function createServer() {
 
 module.exports = {
   createServer,
+  readSecret,
   isVideoId,
   sponsorHashPrefix,
   filterSegments,

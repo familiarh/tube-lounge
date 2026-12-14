@@ -14,7 +14,21 @@ const {
   fallbackStreams,
   toChannel,
   toPlaylist,
+  readSecret,
 } = require('../server.js');
+const fsSync = require('node:fs');
+const os = require('node:os');
+const nodePath = require('node:path');
+
+test('readSecret reads from NAME_FILE when set, else from NAME', () => {
+  const dir = fsSync.mkdtempSync(nodePath.join(os.tmpdir(), 'tl-secret-'));
+  const file = nodePath.join(dir, 'id');
+  fsSync.writeFileSync(file, 'from-file\n');
+  assert.equal(readSecret('GOOGLE_CLIENT_ID', { GOOGLE_CLIENT_ID_FILE: file, GOOGLE_CLIENT_ID: 'from-env' }), 'from-file');
+  assert.equal(readSecret('GOOGLE_CLIENT_ID', { GOOGLE_CLIENT_ID: 'from-env' }), 'from-env');
+  assert.equal(readSecret('GOOGLE_CLIENT_ID', { GOOGLE_CLIENT_ID_FILE: nodePath.join(dir, 'missing') }), '');
+  assert.equal(readSecret('GOOGLE_CLIENT_ID', {}), '');
+});
 
 test('toChannel requires a valid UC channel id', () => {
   assert.equal(toChannel({ authorId: 'bad', author: 'X' }), null);
