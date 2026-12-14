@@ -217,7 +217,6 @@ test('YouTube 403 is reported with the Google reason', async () => {
   };
   const g = createGoogle({ clientId: 'id', clientSecret: 'secret', fetch: fetchImpl, now: () => 1000 });
   const start = await g.handle(req('POST', '/x', { 'x-requested-with': 'tube-lounge' }), new URL('http://x/api/google/device'));
-  await g.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
   const done = await g.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
   const cookie = done.headers['set-cookie'].split(';')[0];
   await assert.rejects(
