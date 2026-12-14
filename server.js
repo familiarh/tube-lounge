@@ -123,15 +123,18 @@ function fallbackStreams(id, base) {
   }));
 }
 
-async function fetchJson(target) {
+// authed: the request needs the user's Invidious token; 401/403 then means "sign in again".
+async function fetchJson(target, { token = null, authed = false } = {}) {
+  const headers = { accept: 'application/json', 'user-agent': 'tube-lounge/0.1' };
+  if (token) headers.authorization = `Bearer ${token}`;
   let r;
   try {
-    r = await fetch(target, {
-      headers: { accept: 'application/json', 'user-agent': 'tube-lounge/0.1' },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+    r = await fetch(target, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   } catch {
     throw new HttpError(502, 'Upstream unreachable');
+  }
+  if (authed && (r.status === 401 || r.status === 403)) {
+    throw new HttpError(401, 'Sign-in expired or invalid. Sign in again.');
   }
   if (r.status === 404) throw new HttpError(404, 'Not found');
   if (!r.ok) throw new HttpError(502, `Upstream returned ${r.status}`);
@@ -162,8 +165,84 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function handleApi(url, res) {
+const UCID_RE = /^UC[A-Za-z0-9_-]{22}$/;
+const PLAYLIST_ID_RE = /^[A-Za-z0-9_-]{2,64}$/;
+const TOKEN_RE = /^[\x21-\x7e]{10,2000}$/; // printable ASCII, no spaces
+
+function getToken(req) {
+  const t = req.headers['x-invidious-token'];
+  if (typeof t !== 'string' || !TOKEN_RE.test(t)) throw new HttpError(401, 'Sign in first.');
+  return t;
+}
+
+function toChannel(item) {
+  if (!item || !UCID_RE.test(item.authorId || '')) return null;
+  const thumbs = Array.isArray(item.authorThumbnails) ? item.authorThumbnails : [];
+  const last = thumbs[thumbs.length - 1];
+  return {
+    id: item.authorId,
+    title: str(item.author),
+    author: '',
+    lengthSeconds: 0,
+    thumbnail: absolutize(last && last.url, INVIDIOUS_URL),
+  };
+}
+
+function toPlaylist(item) {
+  if (!item || !PLAYLIST_ID_RE.test(item.playlistId || '')) return null;
+  const count = Number(item.videoCount) || 0;
+  return {
+    id: item.playlistId,
+    title: str(item.title),
+    author: `${count} video${count === 1 ? '' : 's'}`,
+    lengthSeconds: 0,
+    thumbnail: '',
+  };
+}
+
+function videoList(body) {
+  const items = Array.isArray(body) ? body : body && Array.isArray(body.videos) ? body.videos : [];
+  return items.map(toCard).filter(Boolean);
+}
+
+async function handleApi(req, url, res) {
   const p = url.pathname;
+
+  if (p === '/api/config') {
+    return sendJson(res, 200, { instance: INVIDIOUS_URL });
+  }
+
+  if (p === '/api/me/subscriptions') {
+    const token = getToken(req);
+    const items = await fetchJson(`${INVIDIOUS_URL}/api/v1/auth/subscriptions`, { token, authed: true });
+    return sendJson(res, 200, (Array.isArray(items) ? items : []).map(toChannel).filter(Boolean));
+  }
+
+  if (p === '/api/me/history') {
+    const token = getToken(req);
+    const items = await fetchJson(`${INVIDIOUS_URL}/api/v1/auth/history?page=1&max_results=100`, { token, authed: true });
+    return sendJson(res, 200, videoList(items));
+  }
+
+  if (p === '/api/me/playlists') {
+    const token = getToken(req);
+    const items = await fetchJson(`${INVIDIOUS_URL}/api/v1/auth/playlists`, { token, authed: true });
+    return sendJson(res, 200, (Array.isArray(items) ? items : []).map(toPlaylist).filter(Boolean));
+  }
+
+  const ch = p.match(/^\/api\/channel\/([^/]+)\/videos$/);
+  if (ch) {
+    if (!UCID_RE.test(ch[1])) throw new HttpError(400, 'Invalid channel id');
+    const body = await fetchJson(`${INVIDIOUS_URL}/api/v1/channels/${ch[1]}/videos`);
+    return sendJson(res, 200, videoList(body));
+  }
+
+  const pl = p.match(/^\/api\/playlist\/([^/]+)$/);
+  if (pl) {
+    if (!PLAYLIST_ID_RE.test(pl[1])) throw new HttpError(400, 'Invalid playlist id');
+    const body = await fetchJson(`${INVIDIOUS_URL}/api/v1/playlists/${pl[1]}`);
+    return sendJson(res, 200, videoList(body));
+  }
 
   if (p === '/api/search') {
     const q = (url.searchParams.get('q') || '').trim();
@@ -229,12 +308,13 @@ function createServer() {
         return res.end('Method not allowed');
       }
       const url = new URL(req.url, 'http://localhost');
-      if (url.pathname.startsWith('/api/')) return await handleApi(url, res);
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, url, res);
       if (url.pathname === '/healthz') return sendJson(res, 200, { ok: true });
       return await serveStatic(url.pathname, res);
     } catch (err) {
       const known = err instanceof HttpError;
       if (!known || err.status >= 500) console.error('request failed:', err.message);
+      // Do not echo or log the token: only the generic message above is sent.
       if (!res.headersSent) {
         sendJson(res, known ? err.status : 502, { error: known ? err.message : 'Upstream service unavailable' });
       }
@@ -251,6 +331,8 @@ module.exports = {
   toCard,
   pickStreams,
   fallbackStreams,
+  toChannel,
+  toPlaylist,
   SKIP_CATEGORIES,
 };
 

@@ -29,21 +29,45 @@
 
       <div class="menu-section">Your library</div>
       <ul class="menu">
-        <li><button type="button" class="nav-item" disabled title="Needs Google sign-in (not yet available)">
+        <li><button type="button" class="nav-item needs-login" id="nav-history" disabled>
           <span class="icon" aria-hidden="true">⟳</span> History
         </button></li>
-        <li><button type="button" class="nav-item" disabled title="Needs Google sign-in (not yet available)">
-          <span class="icon" aria-hidden="true">★</span> Favourites
+        <li><button type="button" class="nav-item needs-login" id="nav-playlists" disabled>
+          <span class="icon" aria-hidden="true">★</span> Playlists
         </button></li>
-        <li><button type="button" class="nav-item" disabled title="Needs Google sign-in (not yet available)">
+        <li><button type="button" class="nav-item needs-login" id="nav-subs" disabled>
           <span class="icon" aria-hidden="true">≡</span> Subscriptions
         </button></li>
       </ul>
-      <p class="menu-note">Sign-in is not available yet.</p>
+
+      <ul class="menu bottom">
+        <li><button type="button" class="nav-item" id="nav-account">
+          <span class="icon" aria-hidden="true">●</span> <span id="account-label">Sign in</span>
+        </button></li>
+      </ul>
     </nav>
 
     <div class="content">
       <main>
+        <section id="account" class="panel" hidden aria-labelledby="account-title">
+          <h2 id="account-title">Sign in to your account</h2>
+          <ol>
+            <li>Open <a id="instance-link" href="#" target="_blank" rel="noopener noreferrer">your Invidious instance</a> in a browser and sign in with your Invidious account.</li>
+            <li>Go to the access token page on that site (the Invidious "Tokens" page) and create a token.</li>
+            <li>Paste the token below. It is stored only in this browser.</li>
+          </ol>
+          <form id="token-form">
+            <label for="token-input">Access token</label>
+            <input id="token-input" type="password" autocomplete="off" spellcheck="false">
+            <div class="row">
+              <button type="submit">Save token</button>
+              <button type="button" id="signout-btn">Sign out</button>
+            </div>
+          </form>
+          <p id="account-status" role="status"></p>
+          <p class="muted">Tube Lounge does not see your password. Anyone with the token can read your account, so keep it private.</p>
+        </section>
+
         <p id="status" role="status"></p>
         <section id="grid" class="grid" aria-live="polite"></section>
       </main>

@@ -167,3 +167,27 @@ main { padding: 24px; }
 }
 
 .toast[hidden] { display: none; }
+
+/* Respect the hidden attribute even on elements with display set. */
+[hidden] { display: none !important; }
+
+.menu.bottom { margin-top: auto; }
+
+.panel {
+  max-width: 640px;
+  padding: 24px;
+  background: var(--panel);
+  border-radius: 12px;
+}
+
+.panel h2 { margin-top: 0; }
+.panel ol { padding-left: 22px; }
+.panel a { color: var(--focus); }
+
+#token-form { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+#token-form label { color: var(--muted); font-size: 15px; }
+#token-form input { width: 100%; }
+
+.row { display: flex; gap: 8px; }
+
+.muted { color: var(--muted); font-size: 14px; }

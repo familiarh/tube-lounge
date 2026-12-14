@@ -8,6 +8,7 @@
   const video = $('video');
   const toast = $('toast');
   const SEEK_STEP = 10;
+  const TOKEN_KEY = 'tubelounge.token';
 
   let segments = [];
   let streamList = [];
@@ -16,13 +17,39 @@
   let lastOpenedId = null;
   let toastTimer = null;
   let loadToken = 0;
+  let listToken = 0;
+
+  // ---------- account token (kept in this browser only) ----------
+
+  function getToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; }
+  }
+
+  function setToken(value) {
+    try {
+      if (value) localStorage.setItem(TOKEN_KEY, value);
+      else localStorage.removeItem(TOKEN_KEY);
+    } catch { /* storage unavailable: stay signed out */ }
+    refreshAccountUi();
+  }
+
+  function refreshAccountUi() {
+    const signedIn = Boolean(getToken());
+    for (const b of document.querySelectorAll('.needs-login')) b.disabled = !signedIn;
+    $('account-label').textContent = signedIn ? 'Account (signed in)' : 'Sign in';
+  }
+
+  // ---------- helpers ----------
 
   function setStatus(text) {
     status.textContent = text || '';
   }
 
   async function api(path) {
-    const res = await fetch(path, { headers: { accept: 'application/json' } });
+    const headers = { accept: 'application/json' };
+    const token = getToken();
+    if (token) headers['x-invidious-token'] = token;
+    const res = await fetch(path, { headers });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
     return body;
@@ -43,10 +70,11 @@
     toastTimer = setTimeout(() => { toast.hidden = true; }, 2000);
   }
 
-  function renderCards(items) {
+  // items: {id, title, author, lengthSeconds, thumbnail}. onClick gets the item's id.
+  function renderCards(items, onClick) {
     grid.textContent = '';
     if (!items.length) {
-      setStatus('No results.');
+      setStatus('Nothing to show.');
       return;
     }
     setStatus('');
@@ -56,10 +84,13 @@
       card.className = 'card';
       card.dataset.id = v.id;
 
-      const img = document.createElement('img');
-      img.src = v.thumbnail;
-      img.alt = '';
-      img.loading = 'lazy';
+      if (v.thumbnail) {
+        const img = document.createElement('img');
+        img.src = v.thumbnail;
+        img.alt = '';
+        img.loading = 'lazy';
+        card.append(img);
+      }
 
       const title = document.createElement('div');
       title.className = 'card-title';
@@ -67,24 +98,50 @@
 
       const meta = document.createElement('div');
       meta.className = 'card-meta';
-      meta.textContent = `${v.author} · ${fmtTime(v.lengthSeconds)}`;
+      meta.textContent = v.lengthSeconds
+        ? `${v.author} · ${fmtTime(v.lengthSeconds)}`
+        : v.author;
 
-      card.append(img, title, meta);
-      card.addEventListener('click', () => openVideo(v.id));
+      card.append(title, meta);
+      card.addEventListener('click', () => onClick(v.id, v));
       grid.append(card);
     }
     grid.querySelector('.card').focus();
   }
 
-  async function loadList(path, label) {
+  // Each list load gets a token so a slow earlier request cannot overwrite a newer view.
+  async function loadList(path, label, render = renderCards) {
+    const token = ++listToken;
     setStatus(`Loading ${label}…`);
     grid.textContent = '';
     try {
-      renderCards(await api(path));
+      const items = await api(path);
+      if (token !== listToken) return;
+      render(items);
     } catch (err) {
-      setStatus(err.message);
+      if (token === listToken) setStatus(err.message);
     }
   }
+
+  const openVideoCards = (id) => openVideo(id);
+
+  function showVideos(path, label) {
+    return loadList(path, label, (items) => renderCards(items, openVideoCards));
+  }
+
+  // ---------- library views ----------
+
+  function openChannel(ucid, item) {
+    setActiveNav(null);
+    showVideos(`/api/channel/${encodeURIComponent(ucid)}/videos`, item.title || 'channel');
+  }
+
+  function openPlaylist(id, item) {
+    setActiveNav(null);
+    showVideos(`/api/playlist/${encodeURIComponent(id)}`, item.title || 'playlist');
+  }
+
+  // ---------- playback ----------
 
   async function openVideo(id) {
     const token = ++loadToken;
@@ -165,6 +222,8 @@
     }
   });
 
+  // ---------- keyboard / remote ----------
+
   function moveFocus(delta) {
     const cards = [...grid.querySelectorAll('.card')];
     if (!cards.length) return;
@@ -195,7 +254,8 @@
         closePlayer();
       } else if (e.key === ' ' && !onButton) {
         e.preventDefault();
-        video.paused ? video.play() : video.pause();
+        if (video.paused) video.play();
+        else video.pause();
       } else if (e.key === 'ArrowRight' && !onButton) {
         video.currentTime = Math.min(video.duration || Infinity, video.currentTime + SEEK_STEP);
       } else if (e.key === 'ArrowLeft' && !onButton) {
@@ -219,7 +279,7 @@
     else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus(-cardsPerRow()); }
   });
 
-  $('close-btn').addEventListener('click', closePlayer);
+  // ---------- menu ----------
 
   function setActiveNav(id) {
     for (const b of document.querySelectorAll('.nav-item')) {
@@ -228,31 +288,95 @@
     }
   }
 
+  function showAccountPanel(show) {
+    $('account').hidden = !show;
+    grid.hidden = show;
+    status.hidden = show;
+  }
+
   function runSearch() {
     const q = $('q').value.trim();
     if (!q) return;
+    showAccountPanel(false);
     setActiveNav('nav-search');
-    loadList(`/api/search?q=${encodeURIComponent(q)}`, 'results');
+    showVideos(`/api/search?q=${encodeURIComponent(q)}`, 'results');
   }
 
-  $('nav-home').addEventListener('click', () => { setActiveNav('nav-home'); loadList('/api/trending', 'home'); });
-  $('nav-trending').addEventListener('click', () => { setActiveNav('nav-trending'); loadList('/api/trending', 'trending'); });
+  $('nav-home').addEventListener('click', () => {
+    showAccountPanel(false);
+    setActiveNav('nav-home');
+    showVideos('/api/trending', 'home');
+  });
+  $('nav-trending').addEventListener('click', () => {
+    showAccountPanel(false);
+    setActiveNav('nav-trending');
+    showVideos('/api/trending', 'trending');
+  });
   $('nav-search').addEventListener('click', () => $('q').focus());
+
+  $('nav-history').addEventListener('click', () => {
+    showAccountPanel(false);
+    setActiveNav('nav-history');
+    showVideos('/api/me/history', 'history');
+  });
+
+  $('nav-subs').addEventListener('click', () => {
+    showAccountPanel(false);
+    setActiveNav('nav-subs');
+    loadList('/api/me/subscriptions', 'subscriptions', (items) => renderCards(items, openChannel));
+  });
+
+  $('nav-playlists').addEventListener('click', () => {
+    showAccountPanel(false);
+    setActiveNav('nav-playlists');
+    loadList('/api/me/playlists', 'playlists', (items) => renderCards(items, openPlaylist));
+  });
+
+  $('nav-account').addEventListener('click', async () => {
+    setActiveNav('nav-account');
+    showAccountPanel(true);
+    $('token-input').value = '';
+    $('account-status').textContent = getToken() ? 'Signed in on this browser.' : '';
+    try {
+      const cfg = await fetch('/api/config').then((r) => r.json());
+      const link = $('instance-link');
+      link.href = cfg.instance;
+      link.textContent = cfg.instance;
+    } catch { /* link stays as a placeholder */ }
+    $('token-input').focus();
+  });
+
+  $('token-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const value = $('token-input').value.trim();
+    if (value.length < 10 || /\s/.test(value)) {
+      $('account-status').textContent = 'That does not look like a token. Paste the whole token with no spaces.';
+      return;
+    }
+    setToken(value);
+    $('token-input').value = '';
+    $('account-status').textContent = 'Saved. Library sections are now available.';
+  });
+
+  $('signout-btn').addEventListener('click', () => {
+    setToken('');
+    $('account-status').textContent = 'Signed out on this browser.';
+  });
 
   $('search-form').addEventListener('submit', (e) => {
     e.preventDefault();
     runSearch();
   });
 
-  // Arrow keys: right from the menu enters the grid; left from the first column returns to the menu.
-  const nav = document.querySelector('.sidebar');
-  nav.addEventListener('keydown', (e) => {
+  // Arrow keys: right from the menu enters the grid.
+  document.querySelector('.sidebar').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' && grid.querySelector('.card')) {
       e.preventDefault();
       grid.querySelector('.card').focus();
     }
   });
 
-  loadList('/api/trending', 'home');
+  refreshAccountUi();
+  showVideos('/api/trending', 'home');
   setActiveNav('nav-home');
 })();

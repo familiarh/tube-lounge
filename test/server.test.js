@@ -12,7 +12,27 @@ const {
   toCard,
   pickStreams,
   fallbackStreams,
+  toChannel,
+  toPlaylist,
 } = require('../server.js');
+
+test('toChannel requires a valid UC channel id', () => {
+  assert.equal(toChannel({ authorId: 'bad', author: 'X' }), null);
+  const c = toChannel({
+    authorId: 'UCSJ4gkVC6NrvII8umztf0Ow',
+    author: 'Lofi Girl',
+    authorThumbnails: [{ url: '/ggpht/a' }, { url: '/ggpht/b' }],
+  });
+  assert.equal(c.id, 'UCSJ4gkVC6NrvII8umztf0Ow');
+  assert.equal(c.title, 'Lofi Girl');
+});
+
+test('toPlaylist maps id, title and video count', () => {
+  assert.equal(toPlaylist({ playlistId: '../x', title: 'x' }), null);
+  const p = toPlaylist({ playlistId: 'PL123abc', title: 'Watch later', videoCount: 1 });
+  assert.equal(p.id, 'PL123abc');
+  assert.equal(p.author, '1 video');
+});
 
 test('fallbackStreams builds muxed latest_version URLs, best first', () => {
   const s = fallbackStreams('dQw4w9WgXcQ', 'https://inv.example');
@@ -109,6 +129,15 @@ test('HTTP: validation and static-serving guards', async (t) => {
   assert.equal((await fetch(`${base}/api/nope`)).status, 404);
   assert.equal((await fetch(`${base}/..%2Fserver.js`)).status, 404);
   assert.equal((await fetch(`${base}/%E0%A4%A`)).status, 400);
+  assert.equal((await fetch(`${base}/api/me/history`)).status, 401);
+  assert.equal(
+    (await fetch(`${base}/api/me/subscriptions`, { headers: { 'x-invidious-token': 'short' } })).status,
+    401
+  );
+  assert.equal((await fetch(`${base}/api/channel/not-a-channel/videos`)).status, 400);
+  const cfg = await fetch(`${base}/api/config`);
+  assert.equal(cfg.status, 200);
+  assert.match((await cfg.json()).instance, /^https?:\/\//);
   const post = await fetch(`${base}/`, { method: 'POST' });
   assert.equal(post.status, 405);
   const index = await fetch(`${base}/`);
