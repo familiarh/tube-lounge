@@ -83,6 +83,18 @@ then install "Tube Lounge".
 - `Dockerfile`: container image
 - `.github/workflows/publish.yml`: builds and publishes the image on push to `main`
 
+## Privacy and terms
+
+- [Privacy policy](PRIVACY.md)
+- [Terms of service](TERMS.md)
+
+## Credits
+
+- Tube Lounge was inspired by [SmartTube](https://github.com/yuliskov/smarttube)
+  by yuliskov (MIT licence). Tube Lounge does not include SmartTube's code.
+- Video data and playback come from YouTube's official APIs and embedded
+  player. Sponsor segments come from [SponsorBlock](https://sponsor.ajay.app).
+
 ## License
 
 AGPL-3.0-or-later (see `package.json`). Add a `LICENSE` file before publishing.
