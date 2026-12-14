@@ -1,0 +1,22 @@
+version: "3.7"
+
+services:
+  # Umbrel's reverse proxy. Copy this service block exactly from the official
+  # umbrel-apps app template for your umbrelOS version (the image name and
+  # variables there are authoritative); it is shown here as a placeholder.
+  app_proxy:
+    image: TODO-umbrel-app-proxy-image
+    environment:
+      APP_HOST: tube-lounge_server_1
+      APP_PORT: 3000
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    # Publish this image first (see README), then set the tag to match.
+    image: ghcr.io/TODO-your-github/tube-lounge:0.1.0
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      # Invidious instance used for search and playback. Change if this one is down.
+      INVIDIOUS_URL: https://yewtu.be
+      SPONSORBLOCK_URL: https://sponsor.ajay.app

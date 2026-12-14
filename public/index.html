@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tube Lounge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Tube Lounge</h1>
+    <button id="home-btn" type="button">Trending</button>
+    <form id="search-form" role="search">
+      <input id="q" type="search" placeholder="Search videos" aria-label="Search videos" autocomplete="off">
+      <button type="submit">Search</button>
+    </form>
+  </header>
+
+  <main>
+    <p id="status" role="status"></p>
+    <section id="grid" class="grid" aria-live="polite"></section>
+  </main>
+
+  <section id="player" class="player" hidden aria-label="Video player">
+    <video id="video" controls playsinline></video>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <div class="meta">
+      <h2 id="p-title"></h2>
+      <p id="p-author"></p>
+      <p id="p-desc"></p>
+      <button id="close-btn" type="button">Back (Esc)</button>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
