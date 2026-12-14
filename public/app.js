@@ -10,6 +10,8 @@
   const SEEK_STEP = 10;
 
   let segments = [];
+  let streamList = [];
+  let streamIndex = 0;
   let currentId = null;
   let lastOpenedId = null;
   let toastTimer = null;
@@ -100,8 +102,9 @@
     }
     if (token !== loadToken) return;
 
-    const stream = info.streams.find((s) => video.canPlayType(s.mime)) || info.streams[0];
-    if (!stream) {
+    const playable = info.streams.filter((s) => video.canPlayType(s.mime) !== '');
+    streamList = playable.length ? playable : info.streams;
+    if (!streamList.length) {
       setStatus('No playable stream for this video.');
       return;
     }
@@ -109,10 +112,9 @@
     $('p-title').textContent = info.title;
     $('p-author').textContent = info.author;
     $('p-desc').textContent = info.description;
-    video.src = stream.url;
     player.hidden = false;
     $('close-btn').focus();
-    video.play().catch(() => {});
+    playStream(0);
 
     try {
       const body = await api(`/api/skip/${encodeURIComponent(id)}`);
@@ -122,10 +124,27 @@
     }
   }
 
+  function playStream(i) {
+    if (i >= streamList.length) {
+      setStatus('Playback failed: no stream could be played.');
+      player.hidden = true;
+      return;
+    }
+    streamIndex = i;
+    video.src = streamList[i].url;
+    video.play().catch(() => {});
+  }
+
+  // If one stream fails (blocked, expired or unsupported), try the next one.
+  video.addEventListener('error', () => {
+    if (currentId) playStream(streamIndex + 1);
+  });
+
   function closePlayer() {
     loadToken++;
     currentId = null;
     segments = [];
+    streamList = [];
     video.pause();
     video.removeAttribute('src');
     video.load();

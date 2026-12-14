@@ -107,6 +107,22 @@ function pickStreams(formatStreams, base) {
     });
 }
 
+// Some instances return no muxed formatStreams (only adaptive, split audio/video).
+// Fall back to Invidious' latest_version endpoint for muxed MP4 itags, best first.
+const MUXED_FALLBACK = [
+  { itag: 22, height: 720 },
+  { itag: 18, height: 360 },
+];
+
+function fallbackStreams(id, base) {
+  return MUXED_FALLBACK.map(({ itag, height }) => ({
+    url: `${base}/latest_version?${new URLSearchParams({ id, itag: String(itag) })}`,
+    mime: 'video/mp4',
+    height,
+    quality: `${height}p`,
+  }));
+}
+
 async function fetchJson(target) {
   let r;
   try {
@@ -174,7 +190,7 @@ async function handleApi(url, res) {
       author: str(v.author),
       description: str(v.description).slice(0, MAX_DESCRIPTION),
       lengthSeconds: Number(v.lengthSeconds) || 0,
-      streams: pickStreams(v.formatStreams, INVIDIOUS_URL),
+      streams: pickStreams(v.formatStreams, INVIDIOUS_URL).concat(fallbackStreams(id, INVIDIOUS_URL)),
     });
   }
 
@@ -234,6 +250,7 @@ module.exports = {
   absolutize,
   toCard,
   pickStreams,
+  fallbackStreams,
   SKIP_CATEGORIES,
 };
 

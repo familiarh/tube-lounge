@@ -11,7 +11,20 @@ const {
   absolutize,
   toCard,
   pickStreams,
+  fallbackStreams,
 } = require('../server.js');
+
+test('fallbackStreams builds muxed latest_version URLs, best first', () => {
+  const s = fallbackStreams('dQw4w9WgXcQ', 'https://inv.example');
+  assert.deepEqual(
+    s.map((x) => x.url),
+    [
+      'https://inv.example/latest_version?id=dQw4w9WgXcQ&itag=22',
+      'https://inv.example/latest_version?id=dQw4w9WgXcQ&itag=18',
+    ]
+  );
+  assert.ok(s.every((x) => x.mime === 'video/mp4'));
+});
 
 test('isVideoId accepts only 11-char YouTube ids', () => {
   assert.equal(isVideoId('dQw4w9WgXcQ'), true);
