@@ -6,6 +6,7 @@
 // Watch history is not available through Google's official API, so it is not offered here.
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 
 const DEVICE_URL = 'https://oauth2.googleapis.com/device/code';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -87,6 +88,7 @@ function toVideo(item) {
 }
 
 function createGoogle(opts = {}) {
+  const storePath = opts.storePath || '';
   const clientId = opts.clientId || '';
   const clientSecret = opts.clientSecret || '';
   const doFetch = opts.fetch || fetch;
@@ -94,6 +96,34 @@ function createGoogle(opts = {}) {
   const configured = Boolean(clientId && clientSecret);
   const pending = new Map(); // pollId -> { deviceCode, expiresAt, interval }
   const sessions = new Map(); // sessionId -> { access, refresh, expiresAt }
+
+  // Sessions are saved to a file (when storePath is set) so a restart does not sign the user out.
+  // The file holds refresh tokens, so it is written with owner-only permissions.
+  function loadSessions() {
+    if (!storePath) return;
+    try {
+      const data = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+      for (const [sid, s] of Object.entries(data)) {
+        if (s && s.expiresAt >= clock()) sessions.set(sid, s);
+      }
+    } catch {
+      // No saved sessions yet (or unreadable): start empty.
+    }
+  }
+
+  function saveSessions() {
+    if (!storePath) return;
+    try {
+      const tmp = `${storePath}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(sessions)), { mode: 0o600 });
+      fs.renameSync(tmp, storePath);
+    } catch (err) {
+      // Log the reason only; the file content is never logged.
+      console.error(`Could not save Google sessions: ${err.code || err.message}`);
+    }
+  }
+
+  loadSessions();
 
   async function postForm(url, params) {
     let r;
@@ -139,7 +169,7 @@ function createGoogle(opts = {}) {
     const sid = parseCookies(req.headers.cookie)[COOKIE];
     const s = sid && sessions.get(sid);
     if (!s || s.expiresAt < clock()) {
-      if (sid) sessions.delete(sid);
+      if (sid && sessions.delete(sid)) saveSessions();
       throw new GoogleError(401, 'Sign in with Google first.');
     }
     return { sid, s };
@@ -154,6 +184,7 @@ function createGoogle(opts = {}) {
     });
     if (status !== 200 || !body.access_token) throw new GoogleError(401, 'Sign in with Google again.');
     s.access = body.access_token;
+    saveSessions();
   }
 
   // Calls the YouTube API; on a 401 refreshes the access token once and retries.
@@ -164,6 +195,7 @@ function createGoogle(opts = {}) {
       res = await getYouTube(s.access, path, params);
       if (res.unauthorized) {
         sessions.delete(sid);
+        saveSessions();
         throw new GoogleError(401, 'Sign in with Google again.');
       }
     }
@@ -247,6 +279,7 @@ function createGoogle(opts = {}) {
           refresh: body.refresh_token,
           expiresAt: clock() + SESSION_MS,
         });
+        saveSessions();
         return ok({ status: 'done' }, { headers: { 'set-cookie': cookieHeader(sid, SESSION_MS / 1000) } });
       }
       switch (body.error) {
@@ -272,6 +305,7 @@ function createGoogle(opts = {}) {
       const s = sid && sessions.get(sid);
       if (s) {
         sessions.delete(sid);
+        saveSessions();
         // Best effort: tell Google to revoke the token. Failure does not block sign-out.
         try {
           await doFetch(`${REVOKE_URL}?token=${encodeURIComponent(s.refresh || s.access)}`, {

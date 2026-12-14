@@ -29,6 +29,7 @@ function readSecret(name, env = process.env) {
 const google = createGoogle({
   clientId: readSecret('GOOGLE_CLIENT_ID'),
   clientSecret: readSecret('GOOGLE_CLIENT_SECRET'),
+  storePath: process.env.GOOGLE_SESSIONS_FILE || '',
 });
 
 const PORT = Number(process.env.PORT) || 3000;

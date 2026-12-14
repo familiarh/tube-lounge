@@ -153,3 +153,32 @@ test('sign-out clears the session and the cookie', async () => {
   const status = await g.handle(req('GET', '/x', { cookie }), new URL('http://x/api/google/status'));
   assert.equal(status.body.signedIn, false);
 });
+
+test('sessions survive a restart when storePath is set', async () => {
+  const fsSync = require('node:fs');
+  const os = require('node:os');
+  const nodePath = require('node:path');
+  const dir = fsSync.mkdtempSync(nodePath.join(os.tmpdir(), 'tl-sessions-'));
+  const storePath = nodePath.join(dir, 'sessions.json');
+  const { fetchImpl } = fakeGoogle();
+
+  const first = createGoogle({ clientId: 'id', clientSecret: 'secret', fetch: fetchImpl, now: () => 1000, storePath });
+  const start = await first.handle(
+    req('POST', '/x', { 'x-requested-with': 'tube-lounge' }),
+    new URL('http://x/api/google/device')
+  );
+  await first.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
+  const done = await first.handle(req('GET', '/x'), new URL(`http://x/api/google/poll?id=${start.body.pollId}`));
+  const cookie = done.headers['set-cookie'].split(';')[0];
+
+  // The file exists and is owner-only.
+  // Owner-only permissions apply on Linux (the umbrel); Windows does not model them.
+  if (process.platform !== 'win32') {
+    assert.equal(fsSync.statSync(storePath).mode & 0o777, 0o600);
+  }
+
+  // A new instance (as after a restart) still knows the session.
+  const second = createGoogle({ clientId: 'id', clientSecret: 'secret', fetch: fetchImpl, now: () => 2000, storePath });
+  const status = await second.handle(req('GET', '/x', { cookie }), new URL('http://x/api/google/status'));
+  assert.equal(status.body.signedIn, true);
+});

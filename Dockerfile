@@ -7,6 +7,8 @@ ENV NODE_ENV=production \
 
 COPY package.json server.js google.js ./
 COPY public ./public
+# Data directory for saved Google sessions (a named volume inherits this ownership).
+RUN mkdir -p /data && chown node:node /data
 
 USER node
 EXPOSE 3000
