@@ -27,7 +27,7 @@ browser ──> app_proxy (umbrel) ──> tube-lounge server (Node, no dependen
   instance's operator and YouTube's terms apply. Use this for personal,
   self-hosted viewing only.
 - Public Invidious instances come and go. If playback or search fails, change
-  `INVIDIOUS_URL` in `docker-compose.yml`, or run your own Invidious instance.
+  `INVIDIOUS_URL` in the store repo's `docker-compose.yml`, or run your own Invidious instance.
 - Nothing here has been tested against live YouTube or a live Invidious
   instance. See "Verification status" below.
 
@@ -43,8 +43,8 @@ INVIDIOUS_URL=https://yewtu.be npm start   # then open http://localhost:3000
 ## Build the container
 
 ```bash
-docker build -t ghcr.io/TODO-your-github/tube-lounge:0.1.0 .
-docker push ghcr.io/TODO-your-github/tube-lounge:0.1.0
+docker build -t ghcr.io/familiarh/tube-lounge:0.1.0 .
+docker push ghcr.io/familiarh/tube-lounge:0.1.0
 ```
 
 umbrelOS pulls images from a registry, so the image has to be pushed somewhere
@@ -52,16 +52,10 @@ public such as GitHub Container Registry.
 
 ## Install on umbrelOS
 
-1. Replace the `TODO-*` placeholders in `umbrel-app.yml` and `docker-compose.yml`.
-2. Replace the `app_proxy` block with the exact block from the official
-   [umbrel-apps](https://github.com/getumbrel/umbrel-apps) template for your
-   umbrelOS version.
-3. Either:
-   - **Community store:** add a community app store that points at a repo
-     containing this folder, then install "Tube Lounge" from the store; or
-   - **Dev install (advanced):** copy this folder to your umbrel under
-     `~/umbrel/app-stores/<store>/tube-lounge` (following the umbrel
-     community-store layout) and install from the umbrel UI.
+The umbrelOS manifest and compose file live in the separate store repo, not here
+(umbrelOS needs a store repo with the app inside a folder named after its ID).
+Install from that store: add its GitHub URL in umbrelOS under App Store → ⋯ →
+Community App Stores, then install "Tube Lounge".
 
 ## Verification status
 
@@ -79,7 +73,8 @@ public such as GitHub Container Registry.
 - `server.js`: HTTP server, API proxy, SponsorBlock logic, static files
 - `public/`: single-page UI (`index.html`, `app.js`, `style.css`)
 - `test/server.test.js`: tests
-- `Dockerfile`, `docker-compose.yml`, `umbrel-app.yml`: packaging
+- `Dockerfile`: container image
+- `.github/workflows/publish.yml`: builds and publishes the image on push to `main`
 
 ## License
 
