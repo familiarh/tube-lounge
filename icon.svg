@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d2330"/>
+      <stop offset="1" stop-color="#0b0d10"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <!-- TV screen -->
+  <rect x="36" y="58" width="184" height="124" rx="18" fill="none" stroke="#f2f4f7" stroke-width="12"/>
+  <!-- TV stand -->
+  <path d="M96 198 L160 198" stroke="#f2f4f7" stroke-width="12" stroke-linecap="round"/>
+  <!-- play triangle -->
+  <path d="M110 92 L110 148 L154 120 Z" fill="#ffd166"/>
+</svg>
