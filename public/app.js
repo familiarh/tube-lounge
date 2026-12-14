@@ -150,7 +150,7 @@
     video.load();
     player.hidden = true;
     const card = grid.querySelector(`.card[data-id="${CSS.escape(lastOpenedId || '')}"]`);
-    (card || grid.querySelector('.card') || $('home-btn')).focus();
+    (card || grid.querySelector('.card') || $('nav-home')).focus();
   }
 
   video.addEventListener('timeupdate', () => {
@@ -204,6 +204,15 @@
       return;
     }
 
+    if (e.key === 'ArrowLeft') {
+      const cards = [...grid.querySelectorAll('.card')];
+      const i = cards.indexOf(document.activeElement);
+      if (i >= 0 && i % cardsPerRow() === 0) {
+        e.preventDefault();
+        document.querySelector('.nav-item[aria-current="page"]').focus();
+        return;
+      }
+    }
     if (e.key === 'ArrowRight') { e.preventDefault(); moveFocus(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); moveFocus(-1); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus(cardsPerRow()); }
@@ -211,14 +220,39 @@
   });
 
   $('close-btn').addEventListener('click', closePlayer);
-  $('home-btn').addEventListener('click', () => loadList('/api/trending', 'trending'));
+
+  function setActiveNav(id) {
+    for (const b of document.querySelectorAll('.nav-item')) {
+      if (b.id === id) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    }
+  }
+
+  function runSearch() {
+    const q = $('q').value.trim();
+    if (!q) return;
+    setActiveNav('nav-search');
+    loadList(`/api/search?q=${encodeURIComponent(q)}`, 'results');
+  }
+
+  $('nav-home').addEventListener('click', () => { setActiveNav('nav-home'); loadList('/api/trending', 'home'); });
+  $('nav-trending').addEventListener('click', () => { setActiveNav('nav-trending'); loadList('/api/trending', 'trending'); });
+  $('nav-search').addEventListener('click', () => $('q').focus());
 
   $('search-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const q = $('q').value.trim();
-    if (!q) return;
-    loadList(`/api/search?q=${encodeURIComponent(q)}`, 'results');
+    runSearch();
   });
 
-  loadList('/api/trending', 'trending');
+  // Arrow keys: right from the menu enters the grid; left from the first column returns to the menu.
+  const nav = document.querySelector('.sidebar');
+  nav.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' && grid.querySelector('.card')) {
+      e.preventDefault();
+      grid.querySelector('.card').focus();
+    }
+  });
+
+  loadList('/api/trending', 'home');
+  setActiveNav('nav-home');
 })();

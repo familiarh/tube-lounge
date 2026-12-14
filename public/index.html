@@ -7,19 +7,48 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1>Tube Lounge</h1>
-    <button id="home-btn" type="button">Trending</button>
-    <form id="search-form" role="search">
-      <input id="q" type="search" placeholder="Search videos" aria-label="Search videos" autocomplete="off">
-      <button type="submit">Search</button>
-    </form>
-  </header>
+  <div class="app">
+    <nav class="sidebar" aria-label="Main menu">
+      <div class="brand">Tube Lounge</div>
 
-  <main>
-    <p id="status" role="status"></p>
-    <section id="grid" class="grid" aria-live="polite"></section>
-  </main>
+      <form id="search-form" role="search">
+        <input id="q" type="search" placeholder="Search" aria-label="Search videos" autocomplete="off">
+      </form>
+
+      <ul class="menu">
+        <li><button type="button" class="nav-item" id="nav-home" aria-current="page">
+          <span class="icon" aria-hidden="true">⌂</span> Home
+        </button></li>
+        <li><button type="button" class="nav-item" id="nav-trending">
+          <span class="icon" aria-hidden="true">▲</span> Trending
+        </button></li>
+        <li><button type="button" class="nav-item" id="nav-search">
+          <span class="icon" aria-hidden="true">⌕</span> Search
+        </button></li>
+      </ul>
+
+      <div class="menu-section">Your library</div>
+      <ul class="menu">
+        <li><button type="button" class="nav-item" disabled title="Needs Google sign-in (not yet available)">
+          <span class="icon" aria-hidden="true">⟳</span> History
+        </button></li>
+        <li><button type="button" class="nav-item" disabled title="Needs Google sign-in (not yet available)">
+          <span class="icon" aria-hidden="true">★</span> Favourites
+        </button></li>
+        <li><button type="button" class="nav-item" disabled title="Needs Google sign-in (not yet available)">
+          <span class="icon" aria-hidden="true">≡</span> Subscriptions
+        </button></li>
+      </ul>
+      <p class="menu-note">Sign-in is not available yet.</p>
+    </nav>
+
+    <div class="content">
+      <main>
+        <p id="status" role="status"></p>
+        <section id="grid" class="grid" aria-live="polite"></section>
+      </main>
+    </div>
+  </div>
 
   <section id="player" class="player" hidden aria-label="Video player">
     <video id="video" controls playsinline></video>
