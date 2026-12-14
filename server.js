@@ -55,7 +55,7 @@ const SECURITY_HEADERS = {
   'referrer-policy': 'no-referrer',
   'x-frame-options': 'DENY',
   'content-security-policy':
-    "default-src 'self'; img-src 'self' https://i.ytimg.com data:; media-src https:; " +
+    "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com data:; media-src https:; " +
     "style-src 'self'; script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; " +
     "frame-ancestors 'none'",
 };
