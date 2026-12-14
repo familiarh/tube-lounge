@@ -204,7 +204,7 @@ test('liked videos: reads the likes playlist from the channel and lists it', asy
   assert.match(listCall.url, /playlistId=LLTESTLIKES1234567/);
 });
 
-test('YouTube 403 is reported with Google's reason', async () => {
+test('YouTube 403 is reported with the Google reason', async () => {
   const fetchImpl = async (url) => {
     const u = String(url);
     if (u === 'https://oauth2.googleapis.com/device/code') {
