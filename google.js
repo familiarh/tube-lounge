@@ -204,7 +204,11 @@ function createGoogle(opts = {}) {
       requireConfigured();
       requireHeader(req);
       const { status, body } = await postForm(DEVICE_URL, { client_id: clientId, scope: SCOPE });
-      if (status !== 200 || !body.device_code) throw new GoogleError(502, 'Could not start Google sign-in.');
+      if (status !== 200 || !body.device_code) {
+        // Log only Google's error code (e.g. invalid_client), never the credentials.
+        console.error(`Google device/code failed: HTTP ${status} ${body.error || ''}`.trim());
+        throw new GoogleError(502, 'Could not start Google sign-in.');
+      }
       const pollId = crypto.randomBytes(16).toString('hex');
       const interval = Number(body.interval) || 5;
       pending.set(pollId, {
